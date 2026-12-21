@@ -207,6 +207,7 @@ img { display: block; }
 .notice-list p { margin: 3px 0 0; }
 .notice-list p.notice-extra { margin-top: 8px; padding: 6px 12px; background: var(--pink-tint); border: var(--line-thin); border-color: var(--pink); border-radius: 12px; }
 .notice-list p.notice-blue { color: #1F5FBF; font-weight: 700; }
+.notice-list p.notice-bright { color: #1A73E8; font-weight: 700; }
 
 .notice-sub { margin: 8px 0 0; padding: 10px 14px; background: var(--paper); border-radius: var(--r-sm); }
 .notice-sub-title { font-size: 14px; color: var(--ink-soft); }
@@ -408,6 +409,8 @@ img { display: block; }
 .info-grid dd { margin: 0; word-break: break-word; }
 .info-grid .is-wide { grid-column: 1 / -1; }
 .note { margin: 16px 0 0; padding: 10px 14px; background: var(--mint); border-radius: var(--r-sm); font-size: 14px; }
+.note p { margin: 0; }
+.note p + p { margin-top: 6px; }
 @media (max-width: 480px) {
   .modal { padding: 26px 16px 18px; }
   .info-grid { grid-template-columns: 1fr; }
@@ -560,7 +563,7 @@ var CAMERA_RETURN_NOTE = '歸還器材時請務必跟竣傑約時間面交確認
 function cameraLocNote() { return '攝影器材照片跟擺放位置請洽' + contactOf(CAMERA_DEPT + '（' + CAMERA_CATEGORY + '）'); }
 // 布告欄共用的句子（布告欄每一點都用「。」結尾）
 var PHOTO_NOTE = '擺攤用品照片僅供參考，若要確認實體模樣請至擺放位置查看。';
-var MAIL_NOTE = '送出借用單後，系統會寄信請負責人確認，負責人按「接受」後（狀態從「待確認」變成「借用中」）才算借到；歸還時也會寄信通知負責人。如有特殊情況，請自行聯繫負責人。';
+var MAIL_NOTE = '送出借用單後，系統會寄信請負責人確認，負責人按「接受」後（狀態從「待確認」變成「借用中」）才算成功借用；歸還時也會寄信通知負責人。如有特殊情況，請自行聯繫負責人。';
 // 布告欄「同一個時間不同部門要借同一個用品」那一點的例子：哪個部門的夥伴也想借、借哪一樣
 var PRIORITY_EXAMPLES = {
   '2G': { other: 'CSR', item: '得獎搖鈴' },
@@ -592,7 +595,8 @@ function deptNoticeLines(code, view) {
       CAMERA_DEPT + CAMERA_CATEGORY + '的負責人：' + camera + '。',
       '攝影器材照片僅供參考，若要確認實體攝影器材模樣請聯繫' + camera + '。',
       MAIL_NOTE,
-      priorityNotice(code, camera, view)
+      priorityNotice(code, camera, view),
+      { text: '📷 借 ' + CAMERA_DEPT + ' ' + CAMERA_CATEGORY + '的話，' + CAMERA_RETURN_NOTE + '。', bright: true }
     ];
   }
   if (code === 'AD') {
@@ -606,7 +610,7 @@ function deptNoticeLines(code, view) {
   var contact = contactOf(code);
   return [code + '擺攤用品跟設備的負責人：' + contact + '。', PHOTO_NOTE, MAIL_NOTE, priorityNotice(code, contact, view)];
 }
-function noticeText(line) { return typeof line === 'string' ? line : line.text + (line.example ? '｜' + line.example : '') + (line.blue ? '｜blue' : ''); }
+function noticeText(line) { return typeof line === 'string' ? line : line.text + (line.example ? '｜' + line.example : '') + (line.blue ? '｜blue' : '') + (line.bright ? '｜bright' : ''); }
 // 只列出設備給大家參考、不在網站上借還的部門：沒有「我要借用」、已被借用區和借用紀錄頁
 var REFERENCE_DEPTS = ['AD'];
 function isReferenceDept(code) { return REFERENCE_DEPTS.indexOf(code) !== -1; }
@@ -690,10 +694,12 @@ function daysBetween(fromIso, toIsoDate) {
 }
 // 不同部門可能有同名的夥伴（例如 2G 和 BD 都有 J），所以用「部門|名字」分辨
 function personKey(personDept, name) { return String(personDept || '') + '|' + String(name || '').trim(); }
+// 不屬於部門的人（夥伴名單的部門和夥伴都填 H）只顯示名字
 function personHtml(name, personDept) {
-  return esc(name) + (personDept ? '<span class="pdept">' + esc(personDept) + '</span>' : '');
+  return esc(name) + (personDept && personDept !== name ? '<span class="pdept">' + esc(personDept) + '</span>' : '');
 }
-function personText(name, personDept) { return name + (personDept ? '（' + personDept + '）' : ''); }
+function personText(name, personDept) { return name + (personDept && personDept !== name ? '（' + personDept + '）' : ''); }
+function personWho(name, personDept) { return personDept && personDept !== name ? personDept + ' 的 ' + name : name; }
 
 // 只更新有變動的部分：照片不會每次同步都重新載入、閃一下
 function patch(container, html) {
@@ -1259,7 +1265,7 @@ function deptSkeleton(dept, view) {
       '<div class="borrowed-panel">' +
       '<div class="section-head"><h2 class="section-title" id="borrowed-title"><span class="title-mark bg-mint"></span>目前已被借用的' + thing + '</h2>' +
       '<span class="count-pill" id="borrowed-count"></span></div>' +
-      '<p class="section-hint">標「待確認」的要等負責人接受才算借到，不借了按「取消申請」；用完後找到自己那一列，按「我要歸還」，' + (camera ? '器材' : '用品') + '就會回到上面的可借用區；按「明細」可以看完整清單。</p>' +
+      '<p class="section-hint">標「待確認」的要等負責人接受才算成功借用，不借了按「取消申請」；用完後找到自己那一列，按「我要歸還」，' + (camera ? '器材' : '用品') + '就會回到上面的可借用區；按「明細」可以看完整清單。</p>' +
       '<div id="borrowed"></div></div>' +
     '</section>');
 }
@@ -1267,7 +1273,7 @@ function deptSkeleton(dept, view) {
 function noticeItemsHtml(lines) {
   return lines.map(function (line, i) {
     var item = typeof line === 'string' ? { text: line } : line;
-    return '<li><span class="notice-num">' + (i + 1) + '</span><div><p' + (item.blue ? ' class="notice-blue"' : '') + '>' + esc(item.text) + '</p>' +
+    return '<li><span class="notice-num">' + (i + 1) + '</span><div><p' + (item.blue ? ' class="notice-blue"' : item.bright ? ' class="notice-bright"' : '') + '>' + esc(item.text) + '</p>' +
       (item.example ? '<p class="notice-extra">' + esc(item.example) + '</p>' : '') + '</div></li>';
   }).join('');
 }
@@ -2147,10 +2153,22 @@ function tidyPersonForm() {
   var f = S.form;
   if (f.pdept && !partnersOf(f.pdept).length) f.pdept = '';
   if (partnersOf(f.pdept).indexOf(f.person) === -1) f.person = '';
+  if (soloPartner(f.pdept)) f.person = f.pdept;
 }
 
+// 「夥伴名單」裡不屬於部門的人（例如部門和夥伴都填 H）排在部門後面
+function partnerDeptCodes() {
+  var extra = Object.keys(S.partners || {}).filter(function (code) {
+    return PARTNER_DEPTS.indexOf(code) === -1 && partnersOf(code).length > 0;
+  });
+  return PARTNER_DEPTS.concat(extra);
+}
+
+// 部門選單選的是一個人（部門和夥伴同名，例如 H）時，名字自動帶入
+function soloPartner(code) { var list = partnersOf(code); return list.length === 1 && list[0] === code; }
+
 function personDeptOptionsHtml(selected) {
-  return '<option value="">選擇部門</option>' + PARTNER_DEPTS.map(function (code) {
+  return '<option value="">選擇部門</option>' + partnerDeptCodes().map(function (code) {
     var has = partnersOf(code).length > 0;
     return '<option value="' + code + '"' + (selected === code ? ' selected' : '') + (has ? '' : ' disabled') + '>' +
       esc(code) + (has ? '' : '（名單確認中）') + '</option>';
@@ -2159,6 +2177,7 @@ function personDeptOptionsHtml(selected) {
 
 function personOptionsHtml(pdept, selected) {
   if (!pdept) return '<option value="">先選部門</option>';
+  if (soloPartner(pdept)) return '<option value="' + esc(pdept) + '" selected>' + esc(pdept) + '</option>';
   return '<option value="">選擇夥伴</option>' + partnersOf(pdept).map(function (name) {
     return '<option value="' + esc(name) + '"' + (selected === name ? ' selected' : '') + '>' + esc(name) + '</option>';
   }).join('');
@@ -2168,6 +2187,7 @@ function personOptionsHtml(pdept, selected) {
 function refreshPersonSelect() {
   var f = S.form;
   if (partnersOf(f.pdept).indexOf(f.person) === -1) f.person = '';
+  if (soloPartner(f.pdept)) f.person = f.pdept;
   var sel = $('#f-person');
   if (!sel) return;
   sel.innerHTML = personOptionsHtml(f.pdept, f.person);
@@ -2207,7 +2227,7 @@ function cartModalHtml(m) {
       '<li>最遲須在借用日前三天填寫，借用時間最多以兩個工作天為限</li>' +
       '<li>借用器材時，要找竣傑面交盤點器材和配件</li>' +
       '<li><span class="is-key">' + esc(CAMERA_RETURN_NOTE) + '</span></li>' +
-      '<li>送出後，上面這些借用資料會寄信給竣傑，竣傑接受後才算借到</li>' +
+      '<li>送出後，上面這些借用資料會寄信給竣傑，竣傑接受後才算成功借用</li>' +
     '</ul></div>';
   var dateField = camera ? cameraFields : isBook
     ? '<div class="field"><label for="f-return">預計歸還日 <em>*</em></label>' +
@@ -2373,10 +2393,12 @@ function successModalHtml(m) {
           '<div><dt>預計歸還日</dt><dd>' + longDate(m.returnDate) + '</dd></div>') +
     '</dl>' +
     notifyNoteHtml(m) +
-    (isBook ? '' : '<p class="note" style="background:#FFF3B0"><b>要等負責人按「接受」才算借到，接受前請先不要拿' + (m.camera ? '器材' : '用品') + '。</b>' +
-      '在「目前已被借用」看得到這張號碼牌：「待確認」標籤不見了（變成可以按「我要歸還」）就是接受了。不借了請按「取消申請」。' +
-      (m.notifyBorrower === true ? '負責人接受或拒絕後，系統也會寄信到你的公司信箱。'
-        : m.notifyBorrower === false ? '（你還沒有登記信箱，負責人接受或拒絕後收不到通知信，請自己回來看狀態。）' : '') + '</p>') +
+    (isBook ? '' : '<div class="note" style="background:#FFF3B0">' +
+      '<p><b>要等負責人按「接受」才算成功借用，接受前請先不要拿' + (m.camera ? '器材' : '用品') + '。</b></p>' +
+      '<p>在「目前已被借用」看得到這張號碼牌：「待確認」標籤不見了（變成可以按「我要歸還」）就是接受了。</p>' +
+      '<p>如果取消借用，請按「取消申請」。</p>' +
+      (m.notifyBorrower === true ? '<p>負責人接受或拒絕後，系統也會寄信到你的公司信箱。</p>'
+        : m.notifyBorrower === false ? '<p>你還沒有登記信箱，負責人接受或拒絕後收不到通知信，請自己回來看狀態。</p>' : '') + '</div>') +
     demoReviewLinksHtml(m) +
     (m.camera ? '<p class="note" style="background:var(--pink-tint)">📷 <span class="is-key">' + esc(CAMERA_RETURN_NOTE) + '</span></p>' : '') +
     '<div class="modal-section"><p class="modal-section-title">' + (isBook ? '借的書（共 ' + total + ' 本）' : '借用的用品（共 ' + total + ' 件）') + '</p><div class="list-box">' +
@@ -2582,7 +2604,7 @@ function detailBodyHtml(m) {
       '<div class="is-wide"><dt>借用目的</dt><dd>' + esc(o.purpose) + '</dd></div>' +
       '<div><dt>預計歸還日</dt><dd>' + (o.returnDate ? longDate(o.returnDate) + ' ' + (o.state === 'borrowed' ? dueTag(o.returnDate) : '') : '<span class="muted">未填</span>') + '</dd></div>' +
       '<div><dt>實際歸還</dt><dd>' + (o.state === 'returned' ? esc(o.returnedAt) : '<span class="muted">' + (o.open ? '尚未歸還' : '沒有借出') + '</span>') + '</dd></div>' +
-      (o.state === 'pending' ? '<div class="is-wide"><dt>窗口確認</dt><dd>等 ' + esc(orderContacts(o)) + ' 接受後才算借到，接受前請先不要拿' + (isBook ? '書' : '用品') + '</dd></div>' : '') +
+      (o.state === 'pending' ? '<div class="is-wide"><dt>窗口確認</dt><dd>等 ' + esc(orderContacts(o)) + ' 接受後才算成功借用，接受前請先不要拿' + (isBook ? '書' : '用品') + '</dd></div>' : '') +
       (o.reviews.length ? '<div class="is-wide"><dt>窗口確認紀錄</dt><dd>' + esc(o.reviews.join('；')) + '</dd></div>' : '') +
       (o.extended ? '<div class="is-wide"><dt>延長</dt><dd>' + esc(o.extended) + '</dd></div>' : '') +
       (o.notes.length ? '<div class="is-wide"><dt>歸還備註</dt><dd>' + esc(o.notes.join('；')) + '</dd></div>' : '') +
@@ -2631,7 +2653,7 @@ function submitReview(decision) {
   var d = R.data;
   var reason = R.reason.trim();
   if (reason.length > 200) { R.error = '「拒絕原因」太長了，請在 200 字以內'; renderReview(); return; }
-  if (decision === 'reject' && !window.confirm('確定要拒絕 ' + d.personDept + ' ' + d.person + ' 的借用申請嗎？拒絕後就不能改回接受，用品會放回可借用區。')) return;
+  if (decision === 'reject' && !window.confirm('確定要拒絕 ' + personWho(d.person, d.personDept) + ' 的借用申請嗎？拒絕後就不能改回接受，用品會放回可借用區。')) return;
   R.busy = true;
   R.error = '';
   R.message = '';
@@ -2671,20 +2693,21 @@ function reviewBodyHtml() {
   var d = R.data;
   var total = d.lines.reduce(function (n, l) { return n + l.qty; }, 0);
   var unit = d.camera ? '器材' : '用品';
-  var who = esc(d.personDept + ' 的 ' + d.person);
+  var who = esc(personWho(d.person, d.personDept));
   var reasonField = function (label) {
     return '<div class="field"><label for="review-reason">' + label + '</label>' +
       '<textarea id="review-reason" maxlength="200" rows="2" placeholder="例如：12/20 ' + esc(d.dept) + ' 活動也要用">' + esc(R.reason) + '</textarea></div>';
   };
   var action = '';
   if (d.status === 'pending') {
-    action = '<p class="note" style="background:var(--blue)">' + (d.contact ? esc(d.contact) + ' 你好，' : '') + '請確認要不要借給 ' + who + '。' +
-        '同一個時間 ' + esc(d.dept) + ' 夥伴也要用的話，可以按「拒絕」，' + esc(d.dept) + ' 夥伴優先。</p>' +
+    action = '<div class="note" style="background:var(--blue)"><p>' + (d.contact ? esc(d.contact) + ' 你好，' : '') + '請確認要不要借給 ' + who + '。</p>' +
+        '<p>同一個時間 ' + esc(d.dept) + ' 夥伴也要用的話，可以按「拒絕」，' + esc(d.dept) + ' 夥伴優先。</p></div>' +
       reasonField('拒絕原因（選填，按「拒絕」時會記在借用紀錄' + (d.notifyBorrower ? '，也會寫在通知夥伴的信裡' : '') + '）') +
       '<div class="modal-actions"><button type="button" class="btn btn-pink" data-act="review-reject"' + (R.busy ? ' disabled' : '') + '>拒絕</button>' +
       '<button type="button" class="btn btn-mint" data-act="review-accept"' + (R.busy ? ' disabled' : '') + '>' + (R.busy ? '處理中…' : '接受') + '</button></div>';
   } else if (d.status === 'accepted') {
-    action = '<p class="note">已接受，' + who + ' 可以去拿' + unit + '了。如果同一個時間 ' + esc(d.dept) + ' 夥伴也要用，可以改成拒絕（' + unit + '會放回可借用區）。</p>' +
+    action = '<div class="note"><p>已接受，' + who + ' 可以去拿' + unit + '了。</p>' +
+      '<p>如果同一個時間 ' + esc(d.dept) + ' 夥伴也要用，可以改成拒絕（' + unit + '會放回可借用區）。</p></div>' +
       reasonField('拒絕原因（選填' + (d.notifyBorrower ? '，會寫在通知夥伴的信裡' : '') + '）') +
       '<div class="modal-actions"><button type="button" class="btn btn-pink" data-act="review-reject"' + (R.busy ? ' disabled' : '') + '>' + (R.busy ? '處理中…' : '改成拒絕') + '</button></div>';
   } else if (d.status === 'rejected') {
